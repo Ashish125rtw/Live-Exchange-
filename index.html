@@ -155,58 +155,79 @@
             </div>
     </div>
 
-    <script>
-        let currentRate = 93.95; 
-        let sessionTotal = 0;
-        const usdIn = document.getElementById('usd');
-        const inrOut = document.getElementById('inr');
-        const bigRateDisp = document.getElementById('bigRate');
-        const logList = document.getElementById('logList');
-        const totalDisp = document.getElementById('totalSession');
+     <script>
+    let currentRate = 93.95;
 
-        async function fetchRate() {
-            try {
-                const response = await fetch('https://open.er-api.com/v6/latest/USD');
-                const data = await response.json();
-                currentRate = data.rates.INR;
-                bigRateDisp.innerText = currentRate.toFixed(2);
-                updateCalc();
-            } catch (e) {
-                bigRateDisp.innerText = "OFFLINE";
-            }
-        }
+    const usdIn = document.getElementById('usd');
+    const inrOut = document.getElementById('inr');
+    const bigRateDisp = document.getElementById('bigRate');
+    const logList = document.getElementById('logList');
+    const totalDisp = document.getElementById('totalSession');
 
-        function updateCalc() {
-            const val = parseFloat(usdIn.value) || 0;
-            const res = val * currentRate;
-            inrOut.innerText = "₹" + res.toLocaleString('en-IN', {minimumFractionDigits: 2});
-        }
+    // Load saved data
+    let logs = JSON.parse(localStorage.getItem('logs')) || [];
+    let sessionTotal = parseFloat(localStorage.getItem('total')) || 0;
 
-        function logTrade() {
-            const usdVal = parseFloat(usdIn.value) || 0;
-            if(usdVal <= 0) return;
-
-            const inrVal = usdVal * currentRate;
-            sessionTotal += inrVal;
-
-            const item = document.createElement('div');
-            item.className = 'history-item';
-            item.innerHTML = `
-                <span>$${usdVal.toLocaleString()}</span>
-                <span style="color:var(--neon-green)">+₹${inrVal.toLocaleString('en-IN')}</span>
+    // Render logs on load
+    function renderLogs() {
+        logList.innerHTML = '';
+        logs.forEach(item => {
+            const div = document.createElement('div');
+            div.className = 'history-item';
+            div.innerHTML = `
+                <span>$${item.usd.toLocaleString()}</span>
+                <span style="color:var(--neon-green)">+₹${item.inr.toLocaleString('en-IN')}</span>
             `;
-            
-            logList.prepend(item);
-            totalDisp.innerText = `Total: ₹${sessionTotal.toLocaleString('en-IN', {maximumFractionDigits: 0})}`;
-            
-            // Clear input for next trade
-            usdIn.value = '';
-            updateCalc();
-        }
+            logList.appendChild(div);
+        });
 
-        usdIn.addEventListener('input', updateCalc);
-        fetchRate();
-        setInterval(fetchRate, 30000); // 30 sec refresh for GitHub Pages
-    </script>
+        totalDisp.innerText = `Total: ₹${sessionTotal.toLocaleString('en-IN', {maximumFractionDigits: 0})}`;
+    }
+
+    async function fetchRate() {
+        try {
+            const response = await fetch('https://open.er-api.com/v6/latest/USD');
+            const data = await response.json();
+            currentRate = data.rates.INR;
+            bigRateDisp.innerText = currentRate.toFixed(2);
+            updateCalc();
+        } catch (e) {
+            bigRateDisp.innerText = "OFFLINE";
+        }
+    }
+
+    function updateCalc() {
+        const val = parseFloat(usdIn.value) || 0;
+        const res = val * currentRate;
+        inrOut.innerText = "₹" + res.toLocaleString('en-IN', {minimumFractionDigits: 2});
+    }
+
+    function logTrade() {
+        const usdVal = parseFloat(usdIn.value) || 0;
+        if (usdVal <= 0) return;
+
+        const inrVal = usdVal * currentRate;
+
+        // Save data
+        const entry = { usd: usdVal, inr: inrVal };
+        logs.unshift(entry);
+        sessionTotal += inrVal;
+
+        localStorage.setItem('logs', JSON.stringify(logs));
+        localStorage.setItem('total', sessionTotal);
+
+        renderLogs();
+
+        usdIn.value = '';
+        updateCalc();
+    }
+
+    usdIn.addEventListener('input', updateCalc);
+
+    // Initial load
+    renderLogs();
+    fetchRate();
+    setInterval(fetchRate, 30000);
+     </script>
 </body>
 </html>
